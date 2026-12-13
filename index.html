@@ -1707,6 +1707,7 @@
     let currentDrawerJobId = null;
     let assessTimerInterval = null;
     let mockQuestionIndex = 0;
+    let currentDisplayedAssessmentQuestion = null;
 
     function loadState() {
       try {
@@ -2579,6 +2580,7 @@
       const fmt = document.getElementById('assessFormatSelect').value;
       const caps = { Beginner: 45, Intermediate: 68, Advanced: 86, Expert: 100 };
       const q = getQuestionForSkill(sk.skillId, state.selectedAssessQIndex, diff);
+      currentDisplayedAssessmentQuestion = q;
 
       document.getElementById('assessActiveSkillTitle').textContent = `${sk.skillId}. ${sk.name}`;
       const srcBadge = document.getElementById('assessSourceBadge');
@@ -2589,21 +2591,23 @@
       document.getElementById('assessQBody').textContent = q.prompt;
       document.getElementById('assessUserInput').value = '';
       document.getElementById('assessResultCard').classList.add('hidden');
+      const resBody = document.getElementById('assessResultBody');
+      if (resBody) resBody.innerHTML = '';
 
       const mcqBox = document.getElementById('assessMcqOptions');
-      const txtWrap = document.getElementById('assessTextWrapper');
-      if (fmt === 'MCQ') {
+      const textWrap = document.getElementById('assessTextWrapper');
+      if (fmt === 'MCQ' && q.mcq) {
         mcqBox.classList.remove('hidden');
-        txtWrap.classList.add('hidden');
+        textWrap.classList.add('hidden');
         mcqBox.innerHTML = q.mcq.options.map((opt, idx) => `
-          <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer text-xs sm:text-sm">
-            <input type="radio" name="assessMcqRadio" value="${idx}" class="mt-0.5 text-indigo-600" />
+          <label class="flex items-start gap-2.5 p-3 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900 cursor-pointer hover:border-indigo-500 text-xs sm:text-sm">
+            <input type="radio" name="assessMcqRadio" value="${idx}" class="mt-1" />
             <span>${esc(opt)}</span>
           </label>
         `).join('');
       } else {
         mcqBox.classList.add('hidden');
-        txtWrap.classList.remove('hidden');
+        textWrap.classList.remove('hidden');
       }
 
       clearInterval(assessTimerInterval);
