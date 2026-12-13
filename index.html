@@ -2076,6 +2076,7 @@
         </div>
       `;
     }
+
     function evaluateAssessmentAttempt() {
       const sk = state.skills[state.selectedAssessSkillId];
       const diff = document.getElementById('assessDifficultySelect').value;
@@ -2083,6 +2084,10 @@
       const q = currentDisplayedAssessmentQuestion || getQuestionForSkill(sk.skillId, state.selectedAssessQIndex, diff);
       const caps = { Beginner: 45, Intermediate: 68, Advanced: 86, Expert: 100 };
       const diffCap = caps[diff] || 45;
+
+      const resultCard = document.getElementById('assessResultCard');
+      const resultBody = document.getElementById('assessResultBody');
+      if (resultBody) resultBody.innerHTML = '';
 
       let rawAttemptScore = 0;
       let hitCheckpoints = [];
@@ -2114,9 +2119,9 @@
         rawAttemptScore = Math.round(25 + ratio * 55 + depthBonus);
       }
 
-      // Strict Difficulty Cap (Beginner max 40, Intermediate max 65, Advanced max 85)
       const cappedScore = Math.min(diffCap, Math.max(15, rawAttemptScore));
       const alreadyAnswered = sk.answeredQuestionIds.includes(q.id);
+      const prevScore = sk.proficiencyScore;
 
       let promotionNote = '';
       if (alreadyAnswered && diff === 'Beginner') {
@@ -2137,11 +2142,11 @@
 
         const newWeighted = computeWeightedSkillScore(sk);
         if (diff === 'Beginner') {
-          sk.proficiencyScore = Math.max(sk.proficiencyScore, Math.min(40, newWeighted));
+          sk.proficiencyScore = Math.max(sk.proficiencyScore, Math.min(45, newWeighted));
         } else if (diff === 'Intermediate') {
-          sk.proficiencyScore = Math.max(sk.proficiencyScore, Math.min(65, newWeighted));
+          sk.proficiencyScore = Math.max(sk.proficiencyScore, Math.min(68, newWeighted));
         } else if (diff === 'Advanced') {
-          sk.proficiencyScore = Math.max(sk.proficiencyScore, Math.min(85, newWeighted));
+          sk.proficiencyScore = Math.max(sk.proficiencyScore, Math.min(86, newWeighted));
         } else {
           sk.proficiencyScore = Math.max(sk.proficiencyScore, newWeighted);
         }
@@ -2161,7 +2166,7 @@
         sk.confidenceScore = Math.min(98, sk.confidenceScore + diffBonus + practicalBonus);
       }
 
-      const reasoning = promotionNote || `Scored ${cappedScore}/100 (capped at ${diffCap} for ${diff}). Hit ${hitCheckpoints.length}/${q.checkpoints.length} Senior SDET checkpoints. Updated from 0 baseline → Proficiency: ${sk.proficiencyScore}/100 | Evidence: ${sk.evidenceTier} | Confidence: ${sk.confidenceScore}%.`;
+      const reasoning = promotionNote || `Evaluated "${q.title}" (${diff}): Scored ${cappedScore}/100 (capped at ${diffCap}). Hit ${hitCheckpoints.length}/${q.checkpoints.length} checkpoints. Proficiency updated ${prevScore} → ${sk.proficiencyScore}/100 (${sk.evidenceTier} • Confidence: ${sk.confidenceScore}%).`;
 
       sk.history.unshift({
         date: sk.lastAssessed,
@@ -2177,11 +2182,12 @@
       }
 
       saveState();
+      renderAssessmentCategoryList();
 
       const catalogMeta = SKILLS_CATALOG.find(c => c.id === sk.skillId);
       const studyRefs = catalogMeta ? catalogMeta.studyRefs : [];
       const nextDiff = cappedScore >= 70 ? 'Advanced / Expert' : cappedScore >= 45 ? 'Intermediate (2–3 Yr SDET)' : 'Beginner (1-Yr SDET Core) + Lab';
-      document.getElementById('assessResultCard').classList.remove('hidden');
+      resultCard.classList.remove('hidden');
       document.getElementById('assessScoreBadge').textContent = `Attempt: ${cappedScore}/100 • Proficiency: ${sk.proficiencyScore}/100`;
       document.getElementById('assessNextDiffBadge').textContent = `Recommended Next: ${nextDiff}`;
 
@@ -2194,17 +2200,23 @@
         </button>
       `;
 
-      document.getElementById('assessResultBody').innerHTML = buildFourPartEvaluationHtml({
-        score: cappedScore,
-        reasoning,
-        hitCheckpoints,
-        missedCheckpoints,
-        idealAnswer: q.ideal,
-        studyRefs,
-        nextActionHtml: nextActions,
-        skillId: sk.skillId
-      });
-      notify(`Logged verified attempt for ${sk.name} (Proficiency: ${sk.proficiencyScore}/100)`);
+      resultBody.innerHTML = `
+        <div class="px-3 py-2 rounded-xl bg-indigo-600/10 border border-indigo-500/20 text-xs font-bold text-indigo-700 dark:text-indigo-300">
+          ✅ Evaluated Question: ${esc(q.title)}
+        </div>
+        ${buildFourPartEvaluationHtml({
+          score: cappedScore,
+          reasoning,
+          hitCheckpoints,
+          missedCheckpoints,
+          idealAnswer: q.ideal,
+          studyRefs,
+          nextActionHtml: nextActions,
+          skillId: sk.skillId
+        })}
+      `;
+      resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      notify(`Evaluated "${q.title}" → Proficiency: ${sk.proficiencyScore}/100`);
     }
 
     function launchNextBestAction(dest) {
