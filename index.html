@@ -2099,29 +2099,60 @@
 
     function getQuestionForSkill(skillId, qIdx) {
       const sk = state.skills[skillId];
-      const bank = QUESTION_BANK[skillId];
-      if (bank && bank.length) return bank[qIdx % bank.length];
+      const bank = QUESTION_BANK[skillId] || [];
+
+      // Rotate through handcrafted bank questions first, then generate distinct progressive scenarios
+      if (qIdx < bank.length) {
+        return bank[qIdx];
+      }
+
+      const variantIndex = qIdx - bank.length;
+      const scenarioAngles = [
+        {
+          focus: "Production Failure & Chaos Resilience",
+          context: `During peak load (5,000 concurrent KYC sessions), downstream services for ${sk.name} experience intermittent 503 timeouts and out-of-order events.`,
+          task: `1. Design automated fault-injection tests for ${sk.name} verifying retries, circuit-breaking, and zero data corruption.\n2. Specify exact assertions for telemetry, error codes, and recovery state.`
+        },
+        {
+          focus: "Security, Data Privacy & Boundary Validation",
+          context: `An enterprise banking audit flags potential PII leakage and malformed payload handling in your ${sk.name} verification pipeline.`,
+          task: `1. Write negative boundary and adversarial payload test cases for ${sk.name}.\n2. Explain how you assert PII redaction in logs and strict schema enforcement in CI/CD.`
+        },
+        {
+          focus: "CI/CD Parallelization & Zero-Flake Architecture",
+          context: `Your regression suite covering ${sk.name} has grown to 400+ checks and must execute in under 8 minutes inside containerized Cloud Run Jobs.`,
+          task: `1. Architect isolated test data seeding and parallel worker sharding for ${sk.name}.\n2. Detail how you eliminate race conditions without static waits.`
+        },
+        {
+          focus: "End-to-End Cross-Layer Parity & Observability",
+          context: `A subtle discrepancy appears between UI status, async API responses, and database audit records in a workflow relying on ${sk.name}.`,
+          task: `1. Build a multi-layer verification harness tying together ${sk.name} execution with DB/log reconciliation.\n2. Provide a concrete code snippet demonstrating your assertions.`
+        }
+      ];
+
+      const angle = scenarioAngles[variantIndex % scenarioAngles.length];
+      const roundNum = qIdx + 1;
 
       return {
         id: `q_dyn_${skillId}_${qIdx}`,
-        title: `${sk.name} — Production Verification & Edge-Case Scenario #${qIdx + 1}`,
-        prompt: `You are validating an AI-enabled Fintech verification service (similar to IDfy Capture V2). Design a practical test & implementation approach for **${sk.name}** covering:\n1. Core functional & contract assertions.\n2. Failure handling, retries, and edge-case boundaries.\n3. How you automate and monitor this in CI/CD.`,
+        title: `${sk.name} (Q#${roundNum}): ${angle.focus}`,
+        prompt: `${angle.context}\n\n${angle.task}`,
         checkpoints: [
-          { key: "assert", label: "Deterministic contract & state assertions across layers" },
-          { key: "edge", label: "Negative boundary inputs, timeouts & retry/idempotency handling" },
-          { key: "isolate", label: "Isolation of flaky dependencies via mocks/stubs or explicit wait hooks" },
-          { key: "ci", label: "Automated CI/CD quality gate with clear failure diagnostics" }
+          { key: "assert", label: "Deterministic contract & cross-layer state assertions" },
+          { key: "retry", label: "Boundary inputs, timeout/retry backoff & idempotency handling" },
+          { key: "isolate", label: "Deterministic isolation (mocks, seeded data, or explicit event waits)" },
+          { key: "ci", label: "Automated CI/CD quality gate with structured failure diagnostics" }
         ],
         mcq: {
           options: [
-            `Skip automated assertions for ${sk.name} and rely on manual smoke checks`,
-            `Combine deterministic assertions, negative boundary inputs, and automated CI/CD regression gates for ${sk.name}`,
-            `Use hardcoded sleeps and ignore non-200 error codes`,
-            `Only test happy-path inputs once per quarter`
+            `Skip automated assertions for ${angle.focus.toLowerCase()} and rely on manual smoke checks`,
+            `Implement deterministic assertions, isolated test data, and automated CI/CD gates for ${angle.focus.toLowerCase()}`,
+            `Use hardcoded 10-second sleeps and ignore non-200 HTTP error responses`,
+            `Run tests sequentially against shared mutable staging accounts`
           ],
           correctIdx: 1
         },
-        ideal: `1. Deterministic Contract & State Assertions:\n   Verify both external API/UI behavior and underlying persistent state for ${sk.name} using explicit assertions rather than implicit assumptions.\n2. Boundary, Timeout & Retry Resilience:\n   Test invalid/empty payloads, upstream 5xx timeouts, and duplicate retry requests to guarantee idempotency and graceful degradation.\n3. CI/CD Quality Gate:\n   Package the suite into fast, isolated CI/CD stages (e.g., Cloud Run Jobs / GitHub Actions) with structured logs and automatic failure alerts.\n\n// Reference Pattern (${sk.name})\nasync function validateFeatureContract(client, payload) {\n  const res = await client.execute(payload);\n  assert.strictEqual(res.status, 200);\n  assert.ok(res.data.verificationId, "Missing verificationId");\n  const persisted = await client.fetchPersistedState(res.data.verificationId);\n  assert.strictEqual(persisted.status, res.data.status);\n}`
+        ideal: `1. ${angle.focus} Strategy for ${sk.name}:\n   - Isolate test state per worker using API-seeded fixtures and deterministic wait hooks instead of static sleeps.\n   - Validate negative boundary inputs, retry/idempotency guarantees, and exact cross-layer state parity.\n2. CI/CD Enforcement:\n   - Run as a parallelized stage in Cloud Run Jobs / GitHub Actions with structured failure traces.\n\n// Reference Verification Pattern (${sk.name} — Round #${roundNum})\nasync function verify${sk.name.replace(/[^a-zA-Z0-9]/g, '')}Round${roundNum}(client, payload) {\n  const res = await client.executeWithRetry(payload, { maxRetries: 2 });\n  assert.strictEqual(res.status, 200);\n  assert.ok(res.data.correlationId, "Missing correlationId");\n  const audit = await client.verifyAuditConsistency(res.data.correlationId);\n  assert.strictEqual(audit.consistent, true);\n}`
       };
     }
 
