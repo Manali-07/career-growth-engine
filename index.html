@@ -2079,7 +2079,7 @@
       const sk = state.skills[state.selectedAssessSkillId];
       const diff = document.getElementById('assessDifficultySelect').value;
       const fmt = document.getElementById('assessFormatSelect').value;
-      const q = getQuestionForSkill(sk.skillId, state.selectedAssessQIndex, diff);
+      const q = currentDisplayedAssessmentQuestion || getQuestionForSkill(sk.skillId, state.selectedAssessQIndex, diff);
       const caps = { Beginner: 45, Intermediate: 68, Advanced: 86, Expert: 100 };
       const diffCap = caps[diff] || 45;
 
